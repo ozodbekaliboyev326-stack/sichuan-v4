@@ -20,34 +20,64 @@ import argparse
 import time
 
 
-def decode_status_packet(packet):
+class FuelingSessionTracker:
+    def __init__(self):
+        self.active = False
+        self.current_volume = 0.0
+        self.current_amount = 0
+        self.last_volume = 0.0
+        self.last_amount = 0
+
+    def update(self, packet):
+        status = extract_status_data(packet)
+        status_code = status["status_code"]
+
+        if status_code == 0x01:
+            self.active = True
+            self.current_volume = max(
+                self.current_volume,
+                status["total_volume"],
+            )
+            self.current_amount = max(
+                self.current_amount,
+                status["total_amount"],
+            )
+        elif self.active:
+            self.last_volume = self.current_volume
+            self.last_amount = self.current_amount
+            self.active = False
+            self.current_volume = 0.0
+            self.current_amount = 0
+
+        return status
+
+
+def decode_status_packet(packet, tracker=None):
     if packet is not None:
         analyze_packet(packet.hex(" "))
         try:
-            status = extract_status_data(packet)
+            status = tracker.update(packet) if tracker else extract_status_data(packet)
             if status["status_code"] == 0x01:
                 print(
                     "Simulyator "
-                    f"Umumiy hajm: {status['cumulative_volume']:.2f} "
-                    f"| Umumiy summa: {status['cumulative_amount']:,} so'm "
                     f"| Quyilgan gaz: {status['total_volume']:.2f} "
                     f"| Quyilgan summa: {status['total_amount']:,} so'm"
                 )
                 details = (
-                    f"umumiy_hajm={status['cumulative_volume']:.2f} "
-                    f"umumiy_summa={status['cumulative_amount']} "
                     f"quyilgan_hajm={status['total_volume']:.2f} "
                     f"quyilgan_summa={status['total_amount']}"
                 )
             else:
                 print(
                     "Simulyator "
-                    f"| Umumiy hajm: {status['cumulative_volume']:.2f} "
-                    f"| Umumiy summa: {status['cumulative_amount']:,} so'm"
+                    f"| Oxirgi operatsiya hajmi: "
+                    f"{tracker.last_volume if tracker else status['cumulative_volume']:.2f} "
+                    f"| Oxirgi operatsiya summasi: "
+                    f"{tracker.last_amount if tracker else status['cumulative_amount']:,} so'm"
                 )
                 details = (
-                    f"umumiy_hajm={status['cumulative_volume']:.2f} "
-                    f"umumiy_summa={status['cumulative_amount']}"
+                    f"oxirgi_hajm={tracker.last_volume if tracker else status['cumulative_volume']:.2f} "
+                    f"oxirgi_summa={tracker.last_amount if tracker else status['cumulative_amount']}"
                 )
 
             log_process("STATUS_EXCHANGE", "DEVICE", packet, details)
@@ -55,13 +85,13 @@ def decode_status_packet(packet):
             pass
 
 
-def poll_status(connection):
+def poll_status(connection, tracker=None):
     for attempt in range(3):
         connection.reset_input_buffer()
         if request_status(connection):
             response = receive_status(connection, retries=1, retry_delay=0.5)
             if response is not None:
-                decode_status_packet(response)
+                decode_status_packet(response, tracker)
                 return response
 
         if attempt < 2:
@@ -87,10 +117,11 @@ def monitor_status(connection, interval):
     print("Nazorat boshlandi. To'xtatish uchun Ctrl+C.")
     previous_status_code = None
     fueling_session = None
+    tracker = FuelingSessionTracker()
 
     try:
         while True:
-            response = poll_status(connection)
+            response = poll_status(connection, tracker)
 
             if response is not None:
                 try:
@@ -148,7 +179,8 @@ def monitor_status(connection, interval):
 
 
 def start_amount_cycle(connection, limit_som, interval, automatic_repeat):
-    response = poll_status(connection)
+    tracker = FuelingSessionTracker()
+    response = poll_status(connection, tracker)
     if response is None:
         print("Boshlang'ich holat olinmadi.")
         return
@@ -183,7 +215,7 @@ def start_amount_cycle(connection, limit_som, interval, automatic_repeat):
 
     while True:
         time.sleep(interval)
-        response = poll_status(connection)
+        response = poll_status(connection, tracker)
 
         if response is None:
             continue
@@ -250,7 +282,7 @@ def start_amount_cycle(connection, limit_som, interval, automatic_repeat):
                 return
 
             print("Hisob 0 ga qaytarildi; yangi sikl boshlanmoqda.")
-            response = poll_status(connection)
+            response = poll_status(connection, tracker)
 
             if response is not None:
                 try:

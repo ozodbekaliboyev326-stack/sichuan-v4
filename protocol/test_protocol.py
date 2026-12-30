@@ -21,6 +21,7 @@ from protocol.device_commands import (
     validate_command,
 )
 from protocol.device_data import extract_status_data
+from main import FuelingSessionTracker
 from communication.traffic_log import (
     classify_packet,
     format_hex,
@@ -210,6 +211,25 @@ class TestProtocol(unittest.TestCase):
         self.assertIn("Quyilgan gaz hajmi: 74.78", rendered)
         self.assertIn("Quyilgan summa: 373900 so'm", rendered)
         self.assertIn("Gaz narxi: 5000 so'm", rendered)
+
+    def test_tracker_keeps_last_completed_operation(self):
+        tracker = FuelingSessionTracker()
+        active = bytes.fromhex(
+            "EB 05 01 00 00 00 01 00 00 00 00 "
+            "00 00 00 00 13 88 00 00 00 00 "
+            "00 0A 00 00 C7 38 00 14 A0 ED"
+        )
+        tracker.update(active)
+        self.assertTrue(tracker.active)
+
+        normal = bytes.fromhex(
+            "EB 05 02 0E 00 00 01 00 6D F2 85 "
+            "00 2B 17 3B 0F 6E 1A F4 00 00 00 "
+            "00 00 00 00 00 00 2E 1B ED"
+        )
+        tracker.update(normal)
+        self.assertFalse(tracker.active)
+        self.assertEqual(tracker.last_amount, 51000)
 
     def test_traffic_timestamp_and_hex_format(self):
         timestamp = format_timestamp()

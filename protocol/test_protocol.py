@@ -138,6 +138,8 @@ class TestProtocol(unittest.TestCase):
         self.assertEqual(status["price"], 3950)
         self.assertEqual(status["total_amount"], 2823995)
         self.assertEqual(status["status_code"], 2)
+        self.assertEqual(status["cumulative_amount"], 2823995)
+        self.assertEqual(status["cumulative_volume"], 72055.09)
 
     def test_fueling_status_uses_current_transaction_amount(self):
         packet = bytes.fromhex("EB 05 01 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 00 00 01 3C 00 0A 41 ED")

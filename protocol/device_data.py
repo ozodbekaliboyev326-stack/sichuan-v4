@@ -48,16 +48,22 @@ def extract_status_data(packet):
         total_volume = int.from_bytes(packet[19:23], "big") / 100
         total_amount = int.from_bytes(packet[23:27], "big")
         price = 0
+        cumulative_volume = int.from_bytes(packet[7:11], "big") / 100
+        cumulative_amount = int.from_bytes(packet[11:15], "big")
     else:
         total_volume = int.from_bytes(packet[7:11], "big") / 100
         total_amount = int.from_bytes(packet[11:15], "big")
         price = int.from_bytes(packet[15:17], "big")
+        cumulative_volume = total_volume
+        cumulative_amount = total_amount
 
     return {
         "status": get_device_status(packet[2]),
         "status_code": status_code,
         "total_volume": total_volume,
         "total_amount": total_amount,
+        "cumulative_volume": cumulative_volume,
+        "cumulative_amount": cumulative_amount,
         "price": price,
         "density": int.from_bytes(packet[17:19], "big") / 10000,
         "pressure": int.from_bytes(packet[27:29], "big"),

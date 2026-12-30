@@ -15,6 +15,7 @@ from protocol.device_commands import (
     release_block,
     validate_command,
 )
+from communication.traffic_log import log_process
 import argparse
 import time
 
@@ -54,10 +55,63 @@ def execute_command(connection, packet, response_size):
 
 def monitor_status(connection, interval):
     print("Nazorat boshlandi. To'xtatish uchun Ctrl+C.")
+    previous_status_code = None
+    fueling_session = None
 
     try:
         while True:
-            poll_status(connection)
+            response = poll_status(connection)
+
+            if response is not None:
+                try:
+                    status = extract_status_data(response)
+                    status_code = status["status_code"]
+
+                    if status_code == 0x01 and previous_status_code != 0x01:
+                        fueling_session = {
+                            "volume": status["total_volume"],
+                            "amount": status["total_amount"],
+                        }
+                        print(
+                            "Gaz quyish boshlandi "
+                            f"| Hozirgi summa: {status['total_amount']:,} so'm "
+                            f"| Hajm: {status['total_volume']:.2f}"
+                        )
+                        log_process(
+                            "GAZ_QUYISH_BOSHLANDI",
+                            "DEVICE",
+                            response,
+                            f"quyilgan_summa={status['total_amount']} "
+                            f"quyilgan_hajm={status['total_volume']:.2f}",
+                        )
+
+                    elif status_code != 0x01 and previous_status_code == 0x01:
+                        dispensed_volume = 0.0
+                        dispensed_amount = 0
+
+                        if fueling_session is not None:
+                            dispensed_volume = fueling_session["volume"]
+                            dispensed_amount = fueling_session["amount"]
+
+                        print(
+                            "Gaz quyish tugatildi "
+                            f"| Umumiy summa: {status['cumulative_amount']:,} so'm "
+                            f"| Quyilgan gaz hajmi: {dispensed_volume:.2f}"
+                        )
+                        log_process(
+                            "GAZ_QUYISH_TUGATILDI",
+                            "DEVICE",
+                            response,
+                            f"umumiy_summa={status['cumulative_amount']} "
+                            f"quyilgan_hajm={dispensed_volume:.2f} "
+                            f"quyilgan_summa={dispensed_amount}",
+                        )
+                        fueling_session = None
+
+                    previous_status_code = status_code
+                except ValueError:
+                    pass
+
             time.sleep(interval)
     except KeyboardInterrupt:
         print("\nNazorat to'xtatildi.")
@@ -92,6 +146,10 @@ def start_amount_cycle(connection, limit_som, interval, automatic_repeat):
     )
 
     execute_command(connection, start_fueling(1, volume_hundredths), 12)
+    previous_status_code = status["status_code"]
+    fueling_session = None
+    fueling_session_started = False
+    dispensed = 0
 
     while True:
         time.sleep(interval)
@@ -106,9 +164,48 @@ def start_amount_cycle(connection, limit_som, interval, automatic_repeat):
             continue
 
         if status["status_code"] == 0x01:
+            fueling_session = {
+                "volume": status["total_volume"],
+                "amount": status["total_amount"],
+            }
+            if not fueling_session_started:
+                print(
+                    "Gaz quyish boshlandi "
+                    f"| Hozirgi summa: {status['total_amount']:,} so'm "
+                    f"| Hajm: {status['total_volume']:.2f}"
+                )
+                log_process(
+                    "GAZ_QUYISH_BOSHLANDI",
+                    "DEVICE",
+                    response,
+                    f"quyilgan_summa={status['total_amount']} "
+                    f"quyilgan_hajm={status['total_volume']:.2f}",
+                )
+                fueling_session_started = True
+
+        elif previous_status_code == 0x01 and fueling_session is not None:
+            dispensed_volume = fueling_session["volume"]
+            dispensed_amount = fueling_session["amount"]
+            print(
+                "Gaz quyish tugatildi "
+                f"| Umumiy summa: {status['cumulative_amount']:,} so'm "
+                f"| Quyilgan gaz hajmi: {dispensed_volume:.2f}"
+            )
+            log_process(
+                "GAZ_QUYISH_TUGATILDI",
+                "DEVICE",
+                response,
+                f"umumiy_summa={status['cumulative_amount']} "
+                f"quyilgan_hajm={dispensed_volume:.2f} "
+                f"quyilgan_summa={dispensed_amount}",
+            )
+            fueling_session = None
+            fueling_session_started = False
+
+        previous_status_code = status["status_code"]
+
+        if status["status_code"] == 0x01:
             dispensed = status["total_amount"]
-        else:
-            dispensed = 0
 
         print(
             f"Quyildi: {dispensed:,} / {limit_som:,} so'm "

@@ -155,6 +155,24 @@ class TestProtocol(unittest.TestCase):
         self.assertEqual(status["total_volume"], 0.08)
         self.assertEqual(status["cumulative_volume"], 0.0)
 
+    def test_real_fueling_packet_live_values_change(self):
+        first = bytes.fromhex(
+            "EB 05 01 00 00 00 01 00 00 00 00 "
+            "00 00 00 00 13 88 00 00 00 00 "
+            "08 00 00 01 90 00 00 3C 62 ED"
+        )
+        later = bytes.fromhex(
+            "EB 05 01 00 00 00 01 00 00 00 00 "
+            "00 00 00 00 13 88 00 00 00 00 "
+            "08 32 00 01 99 C4 00 3D 62 ED"
+        )
+
+        first_status = extract_status_data(first)
+        later_status = extract_status_data(later)
+        self.assertGreater(later_status["total_volume"], first_status["total_volume"])
+        self.assertGreater(later_status["total_amount"], first_status["total_amount"])
+        self.assertEqual(first_status["price"], 5000)
+
     def test_traffic_timestamp_and_hex_format(self):
         timestamp = format_timestamp()
         self.assertIn("T", timestamp)

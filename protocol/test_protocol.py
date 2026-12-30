@@ -1,0 +1,147 @@
+import unittest
+import sys
+from pathlib import Path
+
+
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from protocol.hex_parser import parse_hex_packet
+from protocol.checksum import verify_checksum
+from protocol.device_data import decode_status
+from communication.serial_connection import read_data, receive_status
+from protocol.device_commands import (
+    start_fueling,
+    stop_fueling,
+    release_stop,
+    release_block,
+    validate_command,
+)
+from protocol.device_data import extract_status_data
+
+
+class TestProtocol(unittest.TestCase):
+
+    def setUp(self):
+        self.sample = (
+            "EB 05 02 0E 00 00 01 00 6D F2 85 "
+            "00 2B 17 3B 0F 6E 1A F4 00 00 00 "
+            "00 00 00 00 00 00 2E 1B ED"
+        )
+
+    def test_packet_length(self):
+        packet = parse_hex_packet(self.sample)
+        self.assertEqual(len(packet), 31)
+
+
+    def test_checksum(self):
+        packet = parse_hex_packet(self.sample)
+        self.assertTrue(verify_checksum(packet))
+
+    def test_packet_header(self):
+        packet = parse_hex_packet(self.sample)
+        self.assertEqual(packet[0], 0xEB)
+        self.assertEqual(packet[-1], 0xED)
+
+    def test_invalid_checksum(self):
+        packet = parse_hex_packet(self.sample)
+        packet = packet[:-2] + bytes([packet[-2] ^ 0x01]) + packet[-1:]
+        self.assertFalse(verify_checksum(packet))
+
+    def test_invalid_length(self):
+        packet = parse_hex_packet(self.sample)
+        packet = packet[:-1]
+
+        with self.assertRaises(ValueError):
+            decode_status(packet)
+
+    def test_split_serial_response_is_read_completely(self):
+        packet = bytes.fromhex(self.sample)
+        chunks = [packet[:10], packet[10:25], packet[25:]]
+
+        class FakeConnection:
+            is_open = True
+
+            def read(self, size):
+                if not chunks:
+                    return b""
+                chunk = chunks.pop(0)
+                return chunk[:size]
+
+        self.assertEqual(read_data(FakeConnection(), 31), packet)
+
+    def test_status_response_retries_after_empty_read(self):
+        packet = bytes.fromhex(
+            "EB 05 02 0E 00 00 01 00 6D F2 85 "
+            "00 2B 17 3B 0F 6E 1A F4 00 00 00 "
+            "00 00 00 00 00 00 2E 1B ED"
+        )
+
+        class FakeConnection:
+            is_open = True
+            first_read = True
+
+            def read(self, size):
+                del size
+                if self.first_read:
+                    self.first_read = False
+                    return b""
+                return packet
+
+        self.assertEqual(
+            receive_status(FakeConnection(), retries=2, retry_delay=0),
+            packet,
+        )
+
+    def test_stop_command(self):
+        packet = stop_fueling()
+        self.assertEqual(len(packet), 12)
+        self.assertTrue(validate_command(packet))
+        self.assertEqual(packet, bytes.fromhex(
+            "A6 05 55 A6 00 00 00 00 00 00 A6 ED"
+        ))
+
+    def test_start_fueling_by_volume(self):
+        packet = start_fueling(1, 10)
+        self.assertEqual(len(packet), 12)
+        self.assertTrue(validate_command(packet))
+        self.assertEqual(packet, bytes.fromhex(
+            "A3 05 55 A3 01 00 0A 00 00 00 AB ED"
+        ))
+
+    def test_start_fueling_by_amount(self):
+        packet = start_fueling(2, 10)
+        self.assertEqual(len(packet), 12)
+        self.assertTrue(validate_command(packet))
+        self.assertEqual(packet, bytes.fromhex(
+            "A3 05 55 A3 02 00 0A 00 00 00 AC ED"
+        ))
+
+    def test_release_stop_and_block_commands(self):
+        for packet in (release_stop(), release_block()):
+            self.assertEqual(len(packet), 12)
+            self.assertTrue(validate_command(packet))
+
+    def test_extract_live_status_values(self):
+        packet = bytes.fromhex(
+            "EB 05 02 0E 00 00 01 00 6D F2 85 "
+            "00 2B 17 3B 0F 6E 1A F4 00 00 00 "
+            "00 00 00 00 00 00 2E 1B ED"
+        )
+        status = extract_status_data(packet)
+        self.assertEqual(status["price"], 3950)
+        self.assertEqual(status["total_amount"], 2823995)
+        self.assertEqual(status["status_code"], 2)
+
+    def test_fueling_status_uses_current_transaction_amount(self):
+        packet = bytes.fromhex("EB 05 01 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 08 00 00 01 3C 00 0A 41 ED")
+        status = extract_status_data(packet)
+        self.assertEqual(status["status_code"], 0x01)
+        self.assertEqual(status["total_amount"], 316)
+
+
+    
+if __name__ == "__main__":
+    unittest.main()
+        

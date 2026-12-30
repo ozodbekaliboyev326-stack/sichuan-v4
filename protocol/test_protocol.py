@@ -19,7 +19,11 @@ from protocol.device_commands import (
     validate_command,
 )
 from protocol.device_data import extract_status_data
-from communication.traffic_log import format_hex, format_timestamp
+from communication.traffic_log import (
+    classify_packet,
+    format_hex,
+    format_timestamp,
+)
 
 
 class TestProtocol(unittest.TestCase):
@@ -145,6 +149,14 @@ class TestProtocol(unittest.TestCase):
         timestamp = format_timestamp()
         self.assertIn("T", timestamp)
         self.assertEqual(format_hex(bytes.fromhex("EA 05 ED")), "EA 05 ED")
+        self.assertEqual(
+            classify_packet(bytes.fromhex("A3 05 55")),
+            "FUEL_REQUEST",
+        )
+        self.assertEqual(
+            classify_packet(bytes.fromhex("EB 05 02")),
+            "STATUS_RESPONSE",
+        )
 
 
     

@@ -23,6 +23,12 @@ Set the correct COM port in `config.py`.
 Every sent and received packet is printed with a local ISO timestamp and
 written to `logs/serial_traffic.log`.
 
+Process events and packet source are written to `logs/process.log`.
+Packets written by the computer are recorded as `COMPUTER_TX`; packets
+received from the dispenser are recorded as `DEVICE_RX`. When the dispenser
+or its panel initiates an available protocol action, it is still recorded
+as a device-originated packet on the serial line.
+
 ## Usage
 
 ```powershell

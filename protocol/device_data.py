@@ -16,12 +16,13 @@ def decode_status(packet):
     print("-" * 20)
 
     print(f"Holat: {data['status']}")
-    print(f"Umumiy hajm: {data['cumulative_volume']:.2f}")
-    print(f"Umumiy summa: {data['cumulative_amount']} so'm")
 
     if data["status_code"] == 0x01:
         print(f"Quyilgan gaz hajmi: {data['total_volume']:.2f}")
         print(f"Quyilgan summa: {data['total_amount']} so'm")
+    else:
+        print(f"Umumiy hajm: {data['cumulative_volume']:.2f}")
+        print(f"Umumiy summa: {data['cumulative_amount']} so'm")
 
     if data["price"] > 0:
         print(f"Gaz narxi: {data['price']} so'm")

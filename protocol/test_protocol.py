@@ -1,5 +1,7 @@
 import unittest
 import sys
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 
 
@@ -192,6 +194,22 @@ class TestProtocol(unittest.TestCase):
         self.assertGreater(later_status["total_volume"], first_status["total_volume"])
         self.assertGreater(later_status["total_amount"], first_status["total_amount"])
         self.assertEqual(first_status["price"], 5000)
+
+    def test_fueling_output_shows_live_values(self):
+        packet = bytes.fromhex(
+            "EB 05 01 00 00 00 01 00 00 00 00 "
+            "00 00 00 00 13 88 00 00 00 00 "
+            "1D 36 00 05 B4 8C 00 A9 CE ED"
+        )
+        output = StringIO()
+        with redirect_stdout(output):
+            decode_status(packet)
+
+        rendered = output.getvalue()
+        self.assertIn("Holat: Gaz quyish", rendered)
+        self.assertIn("Quyilgan gaz hajmi: 74.78", rendered)
+        self.assertIn("Quyilgan summa: 373900 so'm", rendered)
+        self.assertIn("Gaz narxi: 5000 so'm", rendered)
 
     def test_traffic_timestamp_and_hex_format(self):
         timestamp = format_timestamp()

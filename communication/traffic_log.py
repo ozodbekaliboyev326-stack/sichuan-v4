@@ -1,14 +1,15 @@
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 LOG_DIRECTORY = PROJECT_ROOT / "logs"
 TRAFFIC_LOG_FILE = LOG_DIRECTORY / "serial_traffic.log"
+TASHKENT_TZ = timezone(timedelta(hours=5), "Tashkent")
 
 
 def format_timestamp():
-    return datetime.now().astimezone().isoformat(timespec="milliseconds")
+    return datetime.now(TASHKENT_TZ).isoformat(timespec="milliseconds")
 
 
 def format_hex(data):

@@ -23,6 +23,36 @@ import time
 def decode_status_packet(packet):
     if packet is not None:
         analyze_packet(packet.hex(" "))
+        try:
+            status = extract_status_data(packet)
+            if status["status_code"] == 0x01:
+                print(
+                    "Simulyator "
+                    f"Umumiy hajm: {status['cumulative_volume']:.2f} "
+                    f"| Umumiy summa: {status['cumulative_amount']:,} so'm "
+                    f"| Quyilgan gaz: {status['total_volume']:.2f} "
+                    f"| Quyilgan summa: {status['total_amount']:,} so'm"
+                )
+                details = (
+                    f"umumiy_hajm={status['cumulative_volume']:.2f} "
+                    f"umumiy_summa={status['cumulative_amount']} "
+                    f"quyilgan_hajm={status['total_volume']:.2f} "
+                    f"quyilgan_summa={status['total_amount']}"
+                )
+            else:
+                print(
+                    "Simulyator "
+                    f"| Umumiy hajm: {status['cumulative_volume']:.2f} "
+                    f"| Umumiy summa: {status['cumulative_amount']:,} so'm"
+                )
+                details = (
+                    f"umumiy_hajm={status['cumulative_volume']:.2f} "
+                    f"umumiy_summa={status['cumulative_amount']}"
+                )
+
+            log_process("STATUS_EXCHANGE", "DEVICE", packet, details)
+        except ValueError:
+            pass
 
 
 def poll_status(connection):

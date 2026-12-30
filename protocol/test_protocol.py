@@ -146,6 +146,8 @@ class TestProtocol(unittest.TestCase):
         status = extract_status_data(packet)
         self.assertEqual(status["status_code"], 0x01)
         self.assertEqual(status["total_amount"], 316)
+        self.assertEqual(status["total_volume"], 0.08)
+        self.assertEqual(status["cumulative_volume"], 0.0)
 
     def test_traffic_timestamp_and_hex_format(self):
         timestamp = format_timestamp()

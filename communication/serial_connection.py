@@ -9,6 +9,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from protocol.status_request import STATUS_REQUEST
+from protocol.checksum import verify_checksum
 from communication.traffic_log import log_traffic, log_process
 
 from config import (
@@ -133,19 +134,61 @@ def request_status(connection):
         print(f"So'rov yuborishda xatolik: {error}")
         return False
 
+def read_status_frame(connection):
+    deadline = time.monotonic() + TIME_OUT
+
+    while time.monotonic() < deadline:
+        start = connection.read(1)
+
+        if not start:
+            continue
+
+        if start[0] != 0xEB:
+            continue
+
+        remaining = bytearray(start)
+
+        while len(remaining) < 31 and time.monotonic() < deadline:
+            chunk = connection.read(31 - len(remaining))
+            if not chunk:
+                break
+            remaining.extend(chunk)
+
+        frame = bytes(remaining)
+
+        if len(frame) != 31:
+            print(f"Javob to'liq o'qilmadi: {len(frame)}/31 bayt")
+            return None
+
+        if frame[-1] != 0xED:
+            print("Javob oxiri noto'g'ri (ED kutilgandi).")
+            return None
+
+        if not verify_checksum(frame):
+            print("Javob checksum'i noto'g'ri.")
+            return None
+
+        log_traffic(
+            "DEVICE_RX_COMPLETE",
+            frame,
+            port=getattr(connection, "port", None),
+        )
+        return frame
+
+    print("Status javobi uchun javob bayti olinmadi.")
+    return None
+
+
 def receive_status(connection, retries=3, retry_delay=0.5):
     for attempt in range(retries):
         time.sleep(retry_delay)
 
-        response = read_data(connection, 31)
+        if hasattr(connection, "reset_input_buffer"):
+            connection.reset_input_buffer()
+        response = read_status_frame(connection)
 
         if response is not None and len(response) == 31:
             print("Simulyatordan javob olindi.")
-            log_traffic(
-                "DEVICE_RX_COMPLETE",
-                response,
-                port=getattr(connection, "port", None),
-            )
             log_process("STATUS_RESPONSE_RECEIVED", "DEVICE", response)
             return response
 

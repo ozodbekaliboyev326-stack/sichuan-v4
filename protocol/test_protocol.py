@@ -86,13 +86,19 @@ class TestProtocol(unittest.TestCase):
         class FakeConnection:
             is_open = True
             first_read = True
+            port = "COM13"
+            packet_offset = 0
 
             def read(self, size):
-                del size
                 if self.first_read:
                     self.first_read = False
                     return b""
-                return packet
+                chunk = packet[self.packet_offset:self.packet_offset + size]
+                self.packet_offset += len(chunk)
+                return chunk
+
+            def reset_input_buffer(self):
+                pass
 
         self.assertEqual(
             receive_status(FakeConnection(), retries=2, retry_delay=0),

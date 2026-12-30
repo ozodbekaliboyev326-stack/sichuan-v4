@@ -9,6 +9,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from protocol.status_request import STATUS_REQUEST
+from communication.traffic_log import log_traffic
 
 from config import (
     SERIAL_PORT,
@@ -87,6 +88,13 @@ def read_data(connection, size=31):
                 break
 
             data.extend(chunk)
+            log_traffic(
+                "RX",
+                chunk,
+                port=getattr(connection, "port", None),
+                received_length=len(data),
+                expected_length=size,
+            )
 
         if len(data) != size:
             print(f"Javob to'liq o'qilmadi: {len(data)}/{size} bayt")
@@ -107,6 +115,11 @@ def request_status(connection):
         print("Yuborilayotgan HEX:", STATUS_REQUEST.hex(" ").upper())
         sent = connection.write(STATUS_REQUEST)
         connection.flush()
+        log_traffic(
+            "TX",
+            STATUS_REQUEST[:sent],
+            port=getattr(connection, "port", None),
+        )
 
         if sent == len(STATUS_REQUEST):
             print("Status so'rovi yuborildi.")
@@ -127,6 +140,11 @@ def receive_status(connection, retries=3, retry_delay=0.5):
 
         if response is not None and len(response) == 31:
             print("Simulyatordan javob olindi.")
+            log_traffic(
+                "RX-COMPLETE",
+                response,
+                port=getattr(connection, "port", None),
+            )
             return response
 
         if attempt + 1 < retries:
@@ -144,6 +162,11 @@ def send_command(connection, packet, expected_size=None):
     try:
         sent = connection.write(packet)
         connection.flush()
+        log_traffic(
+            "TX",
+            packet[:sent],
+            port=getattr(connection, "port", None),
+        )
 
         if sent != len(packet):
             print("Buyruq to'liq yuborilmadi.")

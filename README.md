@@ -20,6 +20,9 @@ pip install -r requirements.txt
 
 Set the correct COM port in `config.py`.
 
+Every sent and received packet is printed with a local ISO timestamp and
+written to `logs/serial_traffic.log`.
+
 ## Usage
 
 ```powershell

@@ -19,6 +19,7 @@ from protocol.device_commands import (
     validate_command,
 )
 from protocol.device_data import extract_status_data
+from communication.traffic_log import format_hex, format_timestamp
 
 
 class TestProtocol(unittest.TestCase):
@@ -139,6 +140,11 @@ class TestProtocol(unittest.TestCase):
         status = extract_status_data(packet)
         self.assertEqual(status["status_code"], 0x01)
         self.assertEqual(status["total_amount"], 316)
+
+    def test_traffic_timestamp_and_hex_format(self):
+        timestamp = format_timestamp()
+        self.assertIn("T", timestamp)
+        self.assertEqual(format_hex(bytes.fromhex("EA 05 ED")), "EA 05 ED")
 
 
     

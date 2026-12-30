@@ -41,7 +41,7 @@ def extract_status_data(packet):
     price = int.from_bytes(packet[15:17], "big")
 
     if status_code == 0x01:
-        total_volume = int.from_bytes(packet[21:23], "big") / 100
+        total_volume = int.from_bytes(packet[19:23], "big") / 100
         total_amount = int.from_bytes(packet[23:27], "big")
         cumulative_volume = int.from_bytes(packet[7:11], "big") / 100
         cumulative_amount = int.from_bytes(packet[11:15], "big")

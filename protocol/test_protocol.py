@@ -129,6 +129,26 @@ class TestProtocol(unittest.TestCase):
             "A3 05 55 A3 02 00 0A 00 00 00 AC ED"
         ))
 
+    def test_full_fueling_command_matches_pdf(self):
+        packet = bytes.fromhex(
+            "A3 05 55 A3 00 00 00 00 00 00 A0 ED"
+        )
+        self.assertTrue(validate_command(packet))
+
+    def test_pdf_status_and_stop_release_lengths(self):
+        status = bytes.fromhex(
+            "EB 05 02 0E 00 00 01 00 6D F2 85 "
+            "00 2B 17 3B 0F 6E 1A F4 00 00 00 "
+            "00 00 00 00 00 00 2E 1B ED"
+        )
+        stop_release = bytes.fromhex(
+            "FB 05 00 00 00 00 00 21 21 21 21 21 21 "
+            "00 00 00 19 00 00 03 E8 00 00 00 00 "
+            "00 45 05 00 00 00 01 25 01 12 15 23 56 00 DB ED"
+        )
+        self.assertEqual(len(status), 31)
+        self.assertEqual(len(stop_release), 41)
+
     def test_release_stop_and_block_commands(self):
         for packet in (release_stop(), release_block()):
             self.assertEqual(len(packet), 12)

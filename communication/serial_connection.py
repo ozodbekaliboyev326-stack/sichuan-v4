@@ -183,8 +183,6 @@ def receive_status(connection, retries=3, retry_delay=0.5):
     for attempt in range(retries):
         time.sleep(retry_delay)
 
-        if hasattr(connection, "reset_input_buffer"):
-            connection.reset_input_buffer()
         response = read_status_frame(connection)
 
         if response is not None and len(response) == 31:
